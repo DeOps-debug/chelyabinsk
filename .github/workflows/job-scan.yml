@@ -38,31 +38,6 @@ jobs:
           git pull --rebase origin main
           git push
 
-  deploy-site:
-    name: Publish browser version
-    needs: scan
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-      contents: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-      - name: Upload website
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-      - name: Deploy website
-        id: deployment
-        uses: actions/deploy-pages@v4
-
   android-build:
     name: Build Android APK
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
