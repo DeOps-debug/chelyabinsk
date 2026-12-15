@@ -28,19 +28,16 @@ footer{color:var(--muted);font-size:12px;padding:24px 0;text-align:center}
 <body>
 <header><h1>Работа Челябинск</h1><p>Разовые задания • смены на день • временная подработка • оплата за задание</p></header>
 <main>
-<div class="toolbar"><input id="q" class="search" placeholder="Поиск по должности, компании или тексту"><button id="refresh">Обновить</button></div>
-<nav class="external" aria-label="Источники подработки"><span>Мониторим объявления:</span><a href="https://t.me/s/shchelyabinsk" target="_blank" rel="noopener">Шабашка Челябинск · Telegram ↗</a><a href="https://t.me/job_chel" target="_blank" rel="noopener">Подработка / шабашка · Telegram ↗</a><a href="https://vk.com/podrabotka74rus" target="_blank" rel="noopener">Подработка Челябинск · VK ↗</a><a href="https://smena.yandex.ru/" target="_blank" rel="noopener">Яндекс Смена ↗</a></nav>
+<div class="toolbar"><input id="q" class="search" placeholder="Поиск по заданию, району, адресу или тексту"><button id="refresh">Обновить</button></div>
+<nav class="external" aria-label="Источники подработки"><span>Дополнительные источники:</span><a href="https://t.me/s/shchelyabinsk" target="_blank" rel="noopener">Шабашка Челябинск · Telegram ↗</a><a href="https://t.me/job_chel" target="_blank" rel="noopener">Подработка / шабашка · Telegram ↗</a><a href="https://vk.com/podrabotka74rus" target="_blank" rel="noopener">Подработка Челябинск · VK ↗</a><a href="https://smena.yandex.ru/" target="_blank" rel="noopener">Яндекс Смена ↗</a></nav>
 <section class="filters">
-<label>График<select id="schedule"><option value="">Любой</option><option>Гибкий график</option><option>Свободный график</option><option>Сменный график</option><option>Полный день</option><option>Удалённая работа</option></select></label>
-<label>Тип занятости<select id="employment"><option value="">Любая</option><option>Частичная занятость</option><option>Полная занятость</option><option>Проектная работа</option><option>Стажировка</option></select></label>
-<label>Опыт<select id="experience"><option value="">Любой</option><option>Нет опыта</option><option>От 1 года до 3 лет</option><option>От 3 до 6 лет</option></select></label>
-<label>Оплата от, ₽<input id="salary" type="number" min="0" step="1000" placeholder="Например, 30000"></label>
-<label>Тип задания<select id="category"><option value="">Все типы</option><option value="Разовое задание">Разовое задание</option><option value="Смена">Смена</option><option value="Подработка">Подработка</option></select></label><label>Когда<select id="when"><option value="">Любая дата</option><option value="Сегодня">Сегодня</option><option value="Завтра">Завтра</option></select></label>
+<label>Тип задания<select id="category"><option value="">Все типы</option><option value="Разовое задание">Разовое задание</option><option value="Смена">Смена</option><option value="Подработка">Подработка</option></select></label>
+<label>Когда<select id="when"><option value="">Любая дата</option><option value="Сегодня">Сегодня</option><option value="Завтра">Завтра</option></select></label>
+<label>Источник<select id="source"><option value="">Все источники</option><option value="Telegram">Telegram</option><option value="ВКонтакте">ВКонтакте</option><option value="MAX">MAX</option></select></label>
+<label>Оплата от, ₽<input id="salary" type="number" min="0" step="100" placeholder="Например, 1500"></label>
 <div class="checks">
 <label><input id="daily" type="checkbox"> Ежедневная оплата</label>
-<label><input id="flexible" type="checkbox"> Гибкий / свободный график</label>
-<label><input id="noexp" type="checkbox"> Без опыта</label>
-<label><input id="salaryOnly" type="checkbox"> Только с указанной зарплатой</label>
+<label><input id="salaryOnly" type="checkbox"> Только с указанной оплатой</label>
 </div>
 </section>
 <div class="toolbar"><label style="color:var(--muted)">Сортировка <select id="sort"><option value="new">Сначала новые</option><option value="salary">Сначала высокая зарплата</option></select></label><span id="status" style="color:var(--muted)">Загрузка…</span></div>
@@ -53,7 +50,7 @@ const $=id=>document.getElementById(id);
 const norm=s=>(s||'').toString().toLowerCase().replace(/ё/g,'е');
 const num=s=>{const m=(s||'').toString().replace(/\s/g,'').match(/\d+/);return m?Number(m[0]):0};
 function render(){
- const q=norm($('q').value),schedule=$('schedule').value,employment=$('employment').value,experience=$('experience').value,min=Number($('salary').value||0),category=$('category').value,when=$('when').value;
+ const q=norm($('q').value),min=Number($('salary').value||0),category=$('category').value,when=$('when').value,source=$('source').value;
  let arr=jobs.filter(j=>{
   const all=norm([j.title,j.employer,j.description,j.schedule,j.employment,j.experience,j.salary].join(' '));
   if(q&&!all.includes(q))return false;
@@ -80,6 +77,6 @@ function render(){
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать вакансии.</div>';}}
-['q','schedule','employment','experience','salary','category','when','daily','flexible','noexp','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
+['q','salary','category','when','source','daily','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
 $('refresh').addEventListener('click',load);load();setInterval(load,5*60*1000);
 </script></body></html>
