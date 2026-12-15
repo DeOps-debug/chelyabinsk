@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: chelyabinsk-browser-feed-${{ github.workflow }}
+  group: trudvsem-bulk-v2-${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
