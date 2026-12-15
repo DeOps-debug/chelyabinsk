@@ -1,0 +1,48 @@
+name: Scan Chelyabinsk jobs
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r worker/requirements.txt google-auth
+      - name: Scan vacancies
+        env:
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+        run: python worker/scan.py
+      - name: Publish latest vacancies
+        run: |
+          git config user.name "jobs-bot"
+          git config user.email "jobs-bot@users.noreply.github.com"
+          git add jobs.json previous_ids.txt
+          git diff --cached --quiet || git commit -m "Update vacancy feed"
+          git push
+      - name: Build Android APK
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build debug APK
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        uses: gradle/actions/setup-gradle@v4
+      - name: Assemble APK
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        run: gradle assembleDebug
+      - name: Upload APK
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: chelyabinsk-jobs-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
