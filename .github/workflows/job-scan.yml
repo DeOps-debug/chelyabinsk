@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - jobs.json
+      - docs/jobs.json
+      - previous_ids.txt
 
 permissions:
   contents: write
