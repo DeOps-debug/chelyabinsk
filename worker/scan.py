@@ -30,7 +30,6 @@ def main():
                 "page": page,
                 "order_by": "publication_time",
                 "text": term,
-                "search_field": "name,description",
             }
             try:
                 response = session.get(API, params=params, timeout=30)
