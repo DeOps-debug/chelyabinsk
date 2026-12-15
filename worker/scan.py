@@ -205,6 +205,37 @@ def extract_money(text_value):
     return values
 
 
+def detect_city(text_value):
+    normalized = clean(text_value).lower().replace("ё", "е")
+    cities = [
+        ("Миасс", "миасс"), ("Копейск", "копейск"), ("Коркино", "коркино"),
+        ("Златоуст", "златоуст"), ("Магнитогорск", "магнитогорск"),
+        ("Чебаркуль", "чебаркуль"), ("Троицк", "троицк"),
+        ("Южноуральск", "южноуральск"), ("Еманжелинск", "еманжелинск"),
+        ("Снежинск", "снежинск"), ("Озерск", "озерск"), ("Кыштым", "кыштым"),
+        ("Сатка", "сатка")
+    ]
+    for city, token in cities:
+        if token in normalized:
+            return city
+    return "Челябинск"
+
+
+def detect_area(text_value):
+    normalized = clean(text_value).lower().replace("ё", "е")
+    areas = [
+        ("ЧТЗ", "чтз"), ("Чурилово", "чурилово"), ("Ленинский район", "ленинск"),
+        ("Курчатовский район", "курчатовск"), ("Металлургический район", "металлург"),
+        ("Центральный район", "центральн"), ("Советский район", "советск"),
+        ("Калининский район", "калининск"), ("Парковый", "парков"),
+        ("Северо-Запад", "северо запад")
+    ]
+    for area, token in areas:
+        if token in normalized:
+            return area
+    return ""
+
+
 def parse_telegram_channel(session, username):
     url = f"https://t.me/s/{username}"
     try:
@@ -269,7 +300,8 @@ def parse_telegram_channel(session, username):
             "url": post_url or f"https://t.me/{username}",
             "phone": "",
             "published": published,
-            "city": "Челябинск",
+            "city": detect_city(text_value),
+            "area": detect_area(text_value),
             "daily_payment": bool(re.search(r"ежедневн\w*|сразу после|после смены|в конце смены|оплат\w* в день", normalized)),
             "flexible": True,
             "search_query": "публичный Telegram-канал",
