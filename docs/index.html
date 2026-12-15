@@ -62,7 +62,7 @@ function render(){
   if(experience&&!norm(j.experience).includes(norm(experience)))return false;
   if(category&&(j.job_category||j.kind||'Подработка')!==category)return false;
   if(when&&(j.date_hint||'')!==when)return false;
-  if(j.is_gig===false)return false;
+  if(j.is_gig!==true)return false;
   if($('daily').checked&&!j.daily_payment)return false;
   if($('flexible').checked&&!j.flexible)return false;
   if($('noexp').checked&&!norm(j.experience).includes('нет опыта'))return false;
