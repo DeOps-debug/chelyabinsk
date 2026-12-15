@@ -15,7 +15,7 @@ HEADERS = {
 }
 PAGE_SIZE = 100
 MAX_PAGES = 20
-TELEGRAM_CHANNELS = ["shchelyabinsk", "job_chel"]  # публичные источники подработки в Челябинске
+TELEGRAM_CHANNELS = [x.strip().lstrip("@") for x in os.getenv("TELEGRAM_CHANNELS", "shchelyabinsk,job_chel").split(",") if x.strip()]  # публичные источники
 VK_COMMUNITIES = [x.strip() for x in os.getenv("VK_COMMUNITIES", "podrabotka74rus").split(",") if x.strip()]
 
 
