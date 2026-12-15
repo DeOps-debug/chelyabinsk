@@ -40,9 +40,9 @@ footer{color:var(--muted);font-size:12px;padding:24px 0;text-align:center}
 <label><input id="salaryOnly" type="checkbox"> Только с указанной оплатой</label>
 </div>
 </section>
-<div class="toolbar"><label style="color:var(--muted)">Сортировка <select id="sort"><option value="new">Сначала новые</option><option value="salary">Сначала высокая зарплата</option></select></label><span id="status" style="color:var(--muted)">Загрузка…</span></div>
-<div class="stats" id="stats"></div><section class="list" id="list"><div class="empty">Загружаю вакансии…</div></section>
-<footer>Источники: публичные объявления Telegram и открытые данные. Обновление каждые 15 минут. Проверяйте условия и работодателя до выхода на задание.</footer>
+<div class="toolbar"><label style="color:var(--muted)">Сортировка <select id="sort"><option value="new">Сначала новые</option><option value="salary">Сначала выше оплата</option></select></label><span id="status" style="color:var(--muted)">Загрузка…</span></div>
+<div class="stats" id="stats"></div><section class="list" id="list"><div class="empty">Загружаю задания…</div></section>
+<footer>Источники: публичные объявления из подключённых сообществ. Обновление каждые 15 минут. Проверяйте условия, адрес и оплату до выхода на задание.</footer>
 </main>
 <script>
 let jobs=[];
@@ -72,7 +72,7 @@ function render(){
  }).join(''):'<div class="empty">По выбранным фильтрам заданий нет. Попробуй убрать часть фильтров или нажми «Обновить».</div>';
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать вакансии.</div>';}}
+async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать задания.</div>';}}
 ['q','salary','category','when','source','daily','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
 $('refresh').addEventListener('click',load);load();setInterval(load,5*60*1000);
 </script></body></html>
