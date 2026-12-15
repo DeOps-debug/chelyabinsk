@@ -22,7 +22,7 @@ def clean(value):
     if isinstance(value, list):
         value = " ".join(clean(x) for x in value)
     value = html.unescape(re.sub(r"<[^>]+>", " ", str(value or "")))
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def first(obj, *keys, default=""):
@@ -173,7 +173,7 @@ def main():
             old = set(f.read().splitlines())
     new = [x for x in found if x["id"] not in old]
     with open("previous_ids.txt", "w", encoding="utf-8") as f:
-        f.write("\\n".join(x["id"] for x in found[:5000]))
+        f.write("\n".join(x["id"] for x in found[:5000]))
 
     print(f"Successful Trudvsem pages: {successful_pages}")
     print(f"Found {len(found)} unique vacancies, {len(new)} new")
