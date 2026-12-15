@@ -147,11 +147,18 @@ def classify_and_filter(vacancy):
     is_shift = bool(re.search(r"вахт\w*", combined))
     is_delivery = any(word in combined for word in ["курьер", "доставщик", "доставка", "доставлять", "экспедитор"])
     is_taxi = any(word in combined for word in ["такси", "водитель такси", "перевозка пассажиров"])
+    is_gig = bool(GIG_CUES.search(combined) or re.search(r"неполны\w* рабоч\w*|частичн\w* занятост|свободн\w* график|гибк\w* график", combined))
+    if not is_gig:
+        return None, "не разовая и не временная подработка"
+    kind = "Разовое задание" if re.search(r"разов\w*|на сегодня|на завтра|шабашк\w*|халтур\w*|грузчик\w*|разгруз\w*|погруз\w*", combined) else ("Смена" if re.search(r"смен\w*|выход на", combined) else "Подработка")
     vacancy["work_format"] = "Вахта" if is_shift else ""
     vacancy["is_shift"] = is_shift
     vacancy["is_delivery"] = is_delivery
     vacancy["is_taxi"] = is_taxi
-    vacancy["job_category"] = "Такси" if is_taxi else ("Доставка" if is_delivery else ("Вахта" if is_shift else "Обычная работа"))
+    vacancy["job_category"] = kind
+    vacancy["kind"] = kind
+    vacancy["is_gig"] = True
+    vacancy["date_hint"] = "Сегодня" if "сегодня" in combined else ("Завтра" if "завтра" in combined else "Дата уточняется")
     return vacancy, None
 
 
