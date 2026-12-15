@@ -365,7 +365,8 @@ def scan_vk_gigs(session):
                     "experience": "Не указано", "description": text_value[:3000],
                     "url": f"https://vk.com/wall{owner_id}_{post_id}", "phone": "",
                     "published": datetime.fromtimestamp(post.get("date", 0), timezone.utc).isoformat() if post.get("date") else "",
-                    "city": "Челябинск", "daily_payment": bool(re.search(r"ежедневн\w*|сразу после|после смены|в конце смены|оплат\w* в день", normalized)),
+                    "city": detect_city(text_value),
+            "area": detect_area(text_value), "daily_payment": bool(re.search(r"ежедневн\w*|сразу после|после смены|в конце смены|оплат\w* в день", normalized)),
                     "flexible": True, "search_query": "VK wall.get", "source": f"ВКонтакте · {domain}",
                     "job_category": kind, "kind": kind, "date_hint": "Сегодня" if "сегодня" in normalized else ("Завтра" if "завтра" in normalized else "Дата уточняется"),
                     "is_gig": True
