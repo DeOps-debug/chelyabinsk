@@ -142,7 +142,7 @@ def classify_and_filter(vacancy):
     blocked_match = next((name for name in BLOCKED_TOKENS if name in combined), None)
     if blocked_match:
         return None, blocked_match
-    is_shift = bool(re.search(r"вахт\\w*", combined))
+    is_shift = bool(re.search(r"вахт\w*", combined))
     is_delivery = any(word in combined for word in ["курьер", "доставщик", "доставка", "доставлять", "экспедитор"])
     is_taxi = any(word in combined for word in ["такси", "водитель такси", "перевозка пассажиров"])
     vacancy["work_format"] = "Вахта" if is_shift else ""
@@ -163,7 +163,14 @@ def main():
 
     for page in range(MAX_PAGES):
         offset = page * PAGE_SIZE
-        payload = fetch_page(session, offset)
+        try:
+            payload = fetch_page(session, offset)
+        except RuntimeError as exc:
+            print(f"Остановка пагинации на offset={offset}: {exc}")
+            if successful_pages == 0:
+                raise
+            print("Продолжаю публикацию вакансий с успешно загруженных страниц.")
+            break
         successful_pages += 1
         results = payload.get("results") or {}
         items = results.get("vacancies") or []
