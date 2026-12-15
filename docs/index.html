@@ -31,6 +31,7 @@ footer{color:var(--muted);font-size:12px;padding:24px 0;text-align:center}
 <div class="toolbar"><input id="q" class="search" placeholder="Поиск по заданию, району, адресу или тексту"><button id="refresh">Обновить</button></div>
 <nav class="external" aria-label="Источники подработки"><span>Дополнительные источники:</span><a href="https://t.me/s/shchelyabinsk" target="_blank" rel="noopener">Шабашка Челябинск · Telegram ↗</a><a href="https://t.me/ShabashkaChelyabinska" target="_blank" rel="noopener">Шабашка · грузчики и разнорабочие ↗</a><a href="https://t.me/job_chel" target="_blank" rel="noopener">Подработка / шабашка · Telegram ↗</a><a href="https://vk.com/podrabotka74rus" target="_blank" rel="noopener">Подработка Челябинск · VK ↗</a><a href="https://smena.yandex.ru/" target="_blank" rel="noopener">Яндекс Смена ↗</a></nav>
 <section class="filters">
+<label>Город<select id="city"><option value="Челябинск">Челябинск</option><option value="">Все города</option></select></label>
 <label>Тип задания<select id="category"><option value="">Все типы</option><option value="Разовое задание">Разовое задание</option><option value="Смена">Смена</option><option value="Подработка">Подработка</option></select></label>
 <label>Когда<select id="when"><option value="">Любая дата</option><option value="Сегодня">Сегодня</option><option value="Завтра">Завтра</option></select></label>
 <label>Источник<select id="source"><option value="">Все источники</option><option value="Telegram">Telegram</option><option value="ВКонтакте">ВКонтакте</option><option value="MAX">MAX</option></select></label>
@@ -50,13 +51,13 @@ const $=id=>document.getElementById(id);
 const norm=s=>(s||'').toString().toLowerCase().replace(/ё/g,'е');
 const num=s=>{const m=(s||'').toString().replace(/\s/g,'').match(/\d+/);return m?Number(m[0]):0};
 function render(){
- const q=norm($('q').value),min=Number($('salary').value||0),category=$('category').value,when=$('when').value,source=$('source').value;
+ const q=norm($('q').value),min=Number($('salary').value||0),category=$('category').value,when=$('when').value,source=$('source').value,city=$('city').value;
  let arr=jobs.filter(j=>{
-  const all=norm([j.title,j.employer,j.description,j.schedule,j.salary].join(' '));
+  const all=norm([j.title,j.employer,j.description,j.schedule,j.salary,j.city,j.area].join(' '));
   if(q&&!all.includes(q))return false;
   if(category&&(j.job_category||j.kind||'Подработка')!==category)return false;
   if(when&&(j.date_hint||'')!==when)return false;
-  if(j.is_gig!==true)return false;
+  if(j.is_gig!==true)return false;\n  if(city&&norm(j.city||'Челябинск')!==norm(city))return false;
   if(source&&!norm(j.source).includes(norm(source)))return false;
   if($('daily').checked&&!j.daily_payment)return false;
   if($('salaryOnly').checked&&!j.salary_from&&!j.salary_to)return false;
@@ -68,11 +69,17 @@ function render(){
  $('stats').textContent='Показано '+arr.length+' из '+jobs.length+' заданий';
  $('list').innerHTML=arr.length?arr.map(j=>{
   const tags=[j.job_category||j.kind||'Подработка',j.date_hint&&j.date_hint!=='Дата уточняется'?j.date_hint:'',j.daily_payment?'Ежедневная оплата':'',j.source||''].filter(Boolean);
-  return '<article class="card"><h2>'+esc(j.title)+'</h2><div class="meta"><span>'+esc(j.employer)+'</span><span>'+esc(j.city||'Челябинск')+'</span><span>'+esc(j.schedule)+'</span></div><div class="salary">'+esc(j.salary||'Оплата не указана')+'</div><div class="tags">'+tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</div>'+(j.description?'<p class="desc">'+esc(j.description.slice(0,420))+'</p>':'')+'<a href="'+esc(j.url)+'" target="_blank" rel="noopener">Открыть исходное объявление ↗</a>'+(j.phone?'<div class="meta">Телефон: '+esc(j.phone)+'</div>':'')+'</article>';
+  return '<article class="card"><h2>'+esc(j.title)+'</h2><div class="meta"><span>'+esc(j.employer)+'</span><span>'+esc(j.city||'Челябинск')+(j.area?' · '+esc(j.area):'')+'</span><span>'+esc(j.schedule)+'</span></div><div class="salary">'+esc(j.salary||'Оплата не указана')+'</div><div class="tags">'+tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</div>'+(j.description?'<p class="desc">'+esc(j.description.slice(0,420))+'</p>':'')+'<a href="'+esc(j.url)+'" target="_blank" rel="noopener">Открыть исходное объявление ↗</a>'+(j.phone?'<div class="meta">Телефон: '+esc(j.phone)+'</div>':'')+'</article>';
  }).join(''):'<div class="empty">По выбранным фильтрам заданий нет. Попробуй убрать часть фильтров или нажми «Обновить».</div>';
 }
+function populateCities(){
+ const select=$('city'), current=select.value||'Челябинск';
+ const cities=[...new Set(jobs.map(j=>j.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+ select.innerHTML='<option value="Челябинск">Челябинск</option><option value="">Все города</option>'+cities.filter(c=>c!=='Челябинск').map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+ select.value=cities.includes(current)?current:(cities.includes('Челябинск')?'Челябинск':'');
+}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать задания.</div>';}}
-['q','salary','category','when','source','daily','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
+async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();populateCities();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать задания.</div>';}}
+['q','salary','city','category','when','source','daily','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
 $('refresh').addEventListener('click',load);load();setInterval(load,5*60*1000);
 </script></body></html>
