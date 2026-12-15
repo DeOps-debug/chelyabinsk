@@ -4,125 +4,165 @@ import re
 import html
 import time
 import requests
+from datetime import datetime, timezone
 
-HH_API = "https://api.hh.ru/vacancies"
-HH_HEADERS = {
-    "User-Agent": "ChelyabinskJobsBot/2.3 (contact: jobs-bot@users.noreply.github.com)",
+BASE_URL = "http://opendata.trudvsem.ru/api/v1/vacancies"
+REGION = "7400000000000"  # Челябинская область, код субъекта в формате API
+HEADERS = {
+    "User-Agent": "ChelyabinskJobs/1.0 (vacancy search aggregator)",
     "Accept": "application/json"
 }
-SEARCHES = [
-    "подработка", "ежедневная оплата", "ежедневные выплаты",
-    "оплата после смены", "свободный график", "гибкий график",
-    "сменная оплата", "работа без опыта", "без опыта"
-]
+PAGE_SIZE = 100
+MAX_PAGES = 20
 
 
 def clean(value):
+    if isinstance(value, dict):
+        value = value.get("name") or value.get("content") or value.get("value") or ""
+    if isinstance(value, list):
+        value = " ".join(clean(x) for x in value)
     value = html.unescape(re.sub(r"<[^>]+>", " ", str(value or "")))
-    return re.sub(r"\s+", " ", value).strip()
+    return re.sub(r"\\s+", " ", value).strip()
+
+
+def first(obj, *keys, default=""):
+    for key in keys:
+        value = obj.get(key) if isinstance(obj, dict) else None
+        if value not in (None, ""):
+            return value
+    return default
+
+
+def parse_vacancy(item):
+    vac = item.get("vacancy", item) if isinstance(item, dict) else {}
+    if not isinstance(vac, dict):
+        return None
+    vid = str(first(vac, "id", "vacancy_id", default="")).strip()
+    title = clean(first(vac, "job-name", "profession", "name", default="Вакансия"))
+    company = vac.get("company") or {}
+    region = vac.get("region") or {}
+    city = vac.get("town") or vac.get("city") or {}
+    address = clean(first(vac, "address", "workplace", default=""))
+    company_name = clean(first(company, "name", "company_name", default="Работодатель"))
+    region_name = clean(first(region, "name", default="Челябинская область"))
+    city_name = clean(first(city, "name", default="Челябинск"))
+    salary_from = first(vac, "salary_min", "salary_from", default=0)
+    salary_to = first(vac, "salary_max", "salary_to", default=0)
+    try:
+        salary_from = int(float(str(salary_from).replace(" ", "").replace(",", ".")))
+    except (ValueError, TypeError):
+        salary_from = 0
+    try:
+        salary_to = int(float(str(salary_to).replace(" ", "").replace(",", ".")))
+    except (ValueError, TypeError):
+        salary_to = 0
+    currency = "₽"
+    if salary_from and salary_to:
+        salary_text = f"{salary_from:,}–{salary_to:,} {currency}".replace(",", " ")
+    elif salary_from:
+        salary_text = f"от {salary_from:,} {currency}".replace(",", " ")
+    elif salary_to:
+        salary_text = f"до {salary_to:,} {currency}".replace(",", " ")
+    else:
+        salary_text = "Зарплата не указана"
+
+    requirement = vac.get("requirement") or {}
+    if not isinstance(requirement, dict):
+        requirement = {}
+    conditions = vac.get("duty") or vac.get("vacancy_benefit") or ""
+    schedule = clean(first(vac, "schedule", "work_schedule", "schedule_name", default=""))
+    employment = clean(first(vac, "employment", "employment_type", default=""))
+    experience = clean(first(requirement, "experience", default=first(vac, "experience", default="")))
+    description = clean(" ".join([
+        clean(first(vac, "仕事内容", "job_description", "description", "duty", default="")),
+        clean(first(requirement, "qualification", "education", default="")),
+        clean(conditions)
+    ]))
+    searchable = clean(" ".join([title, description, schedule, employment, conditions])).lower().replace("ё", "е")
+    published = clean(first(vac, "date_modify", "date_create", "published_at", "creation_date", default=""))
+    url = clean(first(vac, "vac_url", "url", "alternate_url", default=""))
+    if not url and vid:
+        url = "https://trudvsem.ru/vacancy/card/" + vid
+
+    return {
+        "id": vid or url or (title + company_name + published),
+        "title": title,
+        "employer": company_name,
+        "salary": salary_text,
+        "salary_from": salary_from,
+        "salary_to": salary_to,
+        "currency": "RUB",
+        "schedule": schedule,
+        "employment": employment,
+        "experience": experience,
+        "description": description[:3000],
+        "url": url,
+        "phone": clean(first(vac, "contact_phone", "phone", default="")),
+        "published": published,
+        "city": city_name if city_name else region_name,
+        "daily_payment": any(x in searchable for x in ["ежедневн", "каждый день", "после смены", "в конце смены", "сразу после смены"]),
+        "flexible": any(x in searchable for x in ["гибкий график", "свободный график", "по желанию", "самостоятельно выбира"]),
+        "search_query": "региональная выгрузка",
+        "source": "Работа России"
+    }
+
+
+def fetch_page(session, offset):
+    url = f"{BASE_URL}/region/{REGION}"
+    params = {"limit": PAGE_SIZE, "offset": offset}
+    last_error = None
+    for attempt in range(4):
+        try:
+            response = session.get(url, params=params, timeout=60, allow_redirects=True)
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError("API вернул не JSON-объект")
+            return payload
+        except (requests.RequestException, ValueError) as exc:
+            last_error = exc
+            print(f"Trudvsem offset={offset}, попытка {attempt + 1}: {exc}")
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"Trudvsem API недоступен: {last_error}")
 
 
 def main():
     session = requests.Session()
-    session.headers.update(HH_HEADERS)
+    session.headers.update(HEADERS)
     vacancies = {}
-    successful_queries = 0
+    successful_pages = 0
+    total = None
 
-    for term in SEARCHES:
-        for page in range(2):
-            params = {
-                "area": "104",
-                "per_page": 50,
-                "page": page,
-                "order_by": "publication_time",
-                "text": term
-            }
-            response = None
-            for attempt in range(3):
-                try:
-                    response = session.get(HH_API, params=params, timeout=30)
-                    if response.status_code in (429, 500, 502, 503, 504):
-                        time.sleep(2 * (attempt + 1))
-                        continue
-                    response.raise_for_status()
-                    break
-                except requests.RequestException as exc:
-                    if attempt == 2:
-                        body = response.text[:400] if response is not None else ""
-                        print(f"HH API error '{term}' page {page}: {exc}; body={body}")
-                        response = None
-                    else:
-                        time.sleep(2 * (attempt + 1))
-            if response is None or response.status_code >= 400:
-                continue
-
+    for page in range(MAX_PAGES):
+        offset = page * PAGE_SIZE
+        payload = fetch_page(session, offset)
+        successful_pages += 1
+        results = payload.get("results") or {}
+        items = results.get("vacancies") or []
+        meta = payload.get("meta") or {}
+        if total is None:
+            total = meta.get("total")
+        print(f"Trudvsem page {page + 1}: получено {len(items)}; всего по API: {total}")
+        for item in items:
+            parsed = parse_vacancy(item)
+            if parsed and parsed["id"]:
+                vacancies[parsed["id"]] = parsed
+        if not items or len(items) < PAGE_SIZE:
+            break
+        if total is not None:
             try:
-                data = response.json()
-            except ValueError:
-                print(f"HH returned invalid JSON for '{term}' page {page}")
-                continue
+                if offset + len(items) >= int(total):
+                    break
+            except (ValueError, TypeError):
+                pass
 
-            successful_queries += 1
-            items = data.get("items") or []
-            print(f"HH '{term}' page {page}: {len(items)} vacancies; total={data.get('found', 0)}")
-            for v in items:
-                vid = str(v.get("id") or "")
-                if not vid:
-                    continue
-                salary = v.get("salary") or {}
-                salary_from = salary.get("from") or 0
-                salary_to = salary.get("to") or 0
-                currency = salary.get("currency") or "RUR"
-                if salary_from and salary_to:
-                    salary_text = f"{salary_from:,}–{salary_to:,} {currency}".replace(",", " ")
-                elif salary_from:
-                    salary_text = f"от {salary_from:,} {currency}".replace(",", " ")
-                elif salary_to:
-                    salary_text = f"до {salary_to:,} {currency}".replace(",", " ")
-                else:
-                    salary_text = "Зарплата не указана"
+    if successful_pages == 0:
+        raise RuntimeError("Не удалось получить данные. Старую ленту не перезаписываю.")
 
-                snippet = v.get("snippet") or {}
-                description = clean(" ".join([
-                    snippet.get("requirement") or "",
-                    snippet.get("responsibility") or ""
-                ]))
-                title = clean(v.get("name"))
-                schedule = clean((v.get("schedule") or {}).get("name"))
-                employment = clean((v.get("employment") or {}).get("name"))
-                experience = clean((v.get("experience") or {}).get("name"))
-                searchable = (title + " " + description + " " + schedule + " " + term).lower().replace("ё", "е")
-                phones = ((v.get("contacts") or {}).get("phones") or [])
-                phone = next((p.get("number", "") for p in phones if p.get("number")), "")
-                vacancies[vid] = {
-                    "id": vid,
-                    "title": title or "Вакансия без названия",
-                    "employer": (v.get("employer") or {}).get("name", "Работодатель"),
-                    "salary": salary_text,
-                    "salary_from": salary_from,
-                    "salary_to": salary_to,
-                    "currency": currency,
-                    "schedule": schedule,
-                    "employment": employment,
-                    "experience": experience,
-                    "description": description,
-                    "url": v.get("alternate_url") or v.get("url") or "",
-                    "phone": phone,
-                    "published": v.get("published_at") or "",
-                    "city": ((v.get("area") or {}).get("name") or "Челябинск"),
-                    "daily_payment": any(x in searchable for x in ["ежедневн", "каждый день", "после смены", "в конце смены", "сразу после смены"]),
-                    "flexible": any(x in searchable for x in ["гибкий график", "свободный график", "по желанию", "самостоятельно выбира"]),
-                    "search_query": term,
-                    "source": "HeadHunter"
-                }
+    found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:2000]
+    if not found:
+        raise RuntimeError("API ответил, но вакансий не вернул. Старую ленту сохраняю.")
 
-            if len(items) < 50:
-                break
-
-    if successful_queries == 0:
-        raise RuntimeError("Все запросы к HeadHunter завершились ошибкой. Старую ленту не перезаписываю.")
-
-    found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:500]
     for path in ("jobs.json", "docs/jobs.json"):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(found, f, ensure_ascii=False, indent=2)
@@ -133,12 +173,11 @@ def main():
             old = set(f.read().splitlines())
     new = [x for x in found if x["id"] not in old]
     with open("previous_ids.txt", "w", encoding="utf-8") as f:
-        f.write("\n".join(x["id"] for x in found[:2000]))
+        f.write("\\n".join(x["id"] for x in found[:5000]))
 
-    print(f"Successful HH queries: {successful_queries}/{len(SEARCHES) * 2}")
+    print(f"Successful Trudvsem pages: {successful_pages}")
     print(f"Found {len(found)} unique vacancies, {len(new)} new")
-    if found:
-        print("Newest:", [(x["title"], x["employer"]) for x in found[:5]])
+    print("Newest:", [(x["title"], x["employer"]) for x in found[:5]])
 
     if new and os.getenv("FCM_SERVICE_ACCOUNT"):
         send_push(new[:5])
