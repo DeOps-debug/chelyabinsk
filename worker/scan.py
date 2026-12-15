@@ -15,7 +15,7 @@ HEADERS = {
 }
 PAGE_SIZE = 100
 MAX_PAGES = 1
-TELEGRAM_CHANNELS = [x.strip().lstrip("@") for x in (os.getenv("TELEGRAM_CHANNELS") or "shchelyabinsk").split(",") if x.strip()]  # публичные каналы
+TELEGRAM_CHANNELS = [x.strip().lstrip("@") for x in (os.getenv("TELEGRAM_CHANNELS") or "shchelyabinsk,ShabashkaChelyabinska").split(",") if x.strip()]  # публичные каналы
 VK_COMMUNITIES = [x.strip() for x in (os.getenv("VK_COMMUNITIES") or "podrabotka74rus").split(",") if x.strip()]
 
 
@@ -186,7 +186,7 @@ GIG_POST_CUES = re.compile(
     r"нужен мастер|ищу мастера|срочно на объект)\b", re.I
 )
 PERMANENT_CUES = re.compile(
-    r"\b(постоянн\w*|на месяц|месяц работ\w*|полная занятость|полный рабочий день|график 5\s*/\s*2|оформление в штат|в штат на постоянной основе|"
+    r"\b(постоянн\w*|на месяц|месяц работ\w*|стабильн\w* оплат\w*|собеседован\w*|в офисе|график 2\s*/\s*2|полная занятость|полный рабочий день|график 5\s*/\s*2|оформление в штат|в штат на постоянной основе|"
     r"долгосрочн\w* трудоустройств\w*)\b", re.I
 )
 MONEY_RE = re.compile(r"(?<!\w)(\d[\d\s]{2,})\s*(?:₽|руб(?:\.|лей|ля)?|р\.?|за\s*(?:смену|день|час))", re.I)
