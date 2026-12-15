@@ -15,8 +15,8 @@ HEADERS = {
 }
 PAGE_SIZE = 100
 MAX_PAGES = 20
-TELEGRAM_CHANNELS = [x.strip().lstrip("@") for x in os.getenv("TELEGRAM_CHANNELS", "shchelyabinsk,job_chel").split(",") if x.strip()]  # публичные источники
-VK_COMMUNITIES = [x.strip() for x in os.getenv("VK_COMMUNITIES", "podrabotka74rus").split(",") if x.strip()]
+TELEGRAM_CHANNELS = [x.strip().lstrip("@") for x in (os.getenv("TELEGRAM_CHANNELS") or "shchelyabinsk").split(",") if x.strip()]  # публичные каналы
+VK_COMMUNITIES = [x.strip() for x in (os.getenv("VK_COMMUNITIES") or "podrabotka74rus").split(",") if x.strip()]
 
 
 def clean(value):
@@ -141,17 +141,23 @@ def classify_and_filter(vacancy):
     employer = clean(vacancy.get("employer", "")).lower().replace("ё", "е")
     description = clean(vacancy.get("description", "")).lower().replace("ё", "е")
     schedule = clean(vacancy.get("schedule", "")).lower().replace("ё", "е")
-    combined = " ".join([title, employer, description, schedule]).replace(".", " ").replace("-", " ")
+    employment = clean(vacancy.get("employment", "")).lower().replace("ё", "е")
+    combined = " ".join([title, employer, description, schedule, employment]).replace(".", " ").replace("-", " ")
+
     blocked_match = next((name for name in BLOCKED_TOKENS if name in combined), None)
     if blocked_match:
         return None, blocked_match
-    is_shift = bool(re.search(r"вахт\w*", combined))
+
+    if PERMANENT_CUES.search(combined) or any(x in employment for x in ["полная занятость", "полный рабочий день"]):
+        return None, "постоянная/полная занятость"
+
+    if not GIG_CUES.search(combined):
+        return None, "нет явного признака краткосрочной подработки"
+
+    is_shift = bool(re.search(r"вахт\\w*", combined))
     is_delivery = any(word in combined for word in ["курьер", "доставщик", "доставка", "доставлять", "экспедитор"])
     is_taxi = any(word in combined for word in ["такси", "водитель такси", "перевозка пассажиров"])
-    is_gig = bool(GIG_CUES.search(combined) or re.search(r"неполны\w* рабоч\w*|частичн\w* занятост|свободн\w* график|гибк\w* график", combined))
-    if not is_gig:
-        return None, "не разовая и не временная подработка"
-    kind = "Разовое задание" if re.search(r"разов\w*|на сегодня|на завтра|шабашк\w*|халтур\w*|грузчик\w*|разгруз\w*|погруз\w*", combined) else ("Смена" if re.search(r"смен\w*|выход на", combined) else "Подработка")
+    kind = "Разовое задание" if re.search(r"разов\\w* работ\\w*|разов\\w* задани\\w*|на сегодня|на завтра|шабашк\\w*|халтур\\w*|на один день|на несколько часов", combined) else ("Смена" if re.search(r"оплат\\w* за смену|после смены|в конце смены|на смену на один день", combined) else "Подработка")
     vacancy["work_format"] = "Вахта" if is_shift else ""
     vacancy["is_shift"] = is_shift
     vacancy["is_delivery"] = is_delivery
@@ -163,13 +169,11 @@ def classify_and_filter(vacancy):
     return vacancy, None
 
 
-
 GIG_CUES = re.compile(
-    r"\b(подработк\w*|шабашк\w*|халтур\w*|разов\w*|на сегодня|на завтра|на день|на пару часов|"
-    r"на несколько часов|ежедневн\w* оплат|оплат\w* сразу|после смены|грузчик\w*|разгруз\w*|погруз\w*|"
-    r"переезд\w*|сборк\w*|уборк\w*|промоутер\w*|инвентаризац\w*|выкладк\w*|комплектовщик\w*|"
-    r"помощник\w* на|нужен мастер|ищу мастера|требуется мастер|сделать ремонт|покос\w*|убрать снег|"
-    r"курьер\w*|достав\w*|смен\w* на|временн\w* работ\w*)\b", re.I
+    r"\\b(подработк\\w*|шабашк\\w*|халтур\\w*|разов\\w* работ\\w*|разов\\w* задани\\w*|"
+    r"на сегодня|на завтра|на один день|на 1 день|на несколько часов|на пару часов|"
+    r"оплат\\w* за смену|после смены|в конце смены|ежедневн\\w* оплат\\w*|оплат\\w* сразу|"
+    r"временн\\w* работ\\w*|временн\\w* подработк\\w*|срочно на смену|на смену на один день)\\b", re.I
 )
 PERMANENT_CUES = re.compile(
     r"\b(постоянн\w* работ\w*|полный рабочий день|график 5\s*/\s*2|оформление в штат|"
@@ -370,7 +374,7 @@ def main():
 
     found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:3000]
     if not found:
-        raise RuntimeError("API ответил, но вакансий не вернул. Старую ленту сохраняю.")
+        print("Краткосрочных заданий пока не найдено; публикую пустую ленту, чтобы не показывать старые постоянные вакансии.")
 
     for path in ("jobs.json", "docs/jobs.json"):
         with open(path, "w", encoding="utf-8") as f:
