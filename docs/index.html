@@ -52,19 +52,15 @@ const num=s=>{const m=(s||'').toString().replace(/\s/g,'').match(/\d+/);return m
 function render(){
  const q=norm($('q').value),min=Number($('salary').value||0),category=$('category').value,when=$('when').value,source=$('source').value;
  let arr=jobs.filter(j=>{
-  const all=norm([j.title,j.employer,j.description,j.schedule,j.employment,j.experience,j.salary].join(' '));
+  const all=norm([j.title,j.employer,j.description,j.schedule,j.salary].join(' '));
   if(q&&!all.includes(q))return false;
-  if(schedule&&!norm(j.schedule).includes(norm(schedule)))return false;
-  if(employment&&!norm(j.employment).includes(norm(employment)))return false;
-  if(experience&&!norm(j.experience).includes(norm(experience)))return false;
   if(category&&(j.job_category||j.kind||'Подработка')!==category)return false;
   if(when&&(j.date_hint||'')!==when)return false;
   if(j.is_gig!==true)return false;
+  if(source&&!norm(j.source).includes(norm(source)))return false;
   if($('daily').checked&&!j.daily_payment)return false;
-  if($('flexible').checked&&!j.flexible)return false;
-  if($('noexp').checked&&!norm(j.experience).includes('нет опыта'))return false;
   if($('salaryOnly').checked&&!j.salary_from&&!j.salary_to)return false;
-  if(min&&Math.max(Number(j.salary_from)||0,Number(j.salary_to)||0)<min)return false;
+  if(min&&Math.max(Number(j.salary_to)||0,Number(j.salary_from)||0)<min)return false;
   return true;
  });
  if($('sort').value==='salary')arr.sort((a,b)=>(Number(b.salary_to)||Number(b.salary_from)||0)-(Number(a.salary_to)||Number(a.salary_from)||0));
@@ -72,8 +68,8 @@ function render(){
  $('stats').textContent='Показано '+arr.length+' из '+jobs.length+' заданий';
  $('list').innerHTML=arr.length?arr.map(j=>{
   const tags=[j.job_category||j.kind||'Подработка',j.date_hint&&j.date_hint!=='Дата уточняется'?j.date_hint:'',j.daily_payment?'Ежедневная оплата':'',j.source||''].filter(Boolean);
-  return '<article class="card"><h2>'+esc(j.title)+'</h2><div class="meta"><span>'+esc(j.employer)+'</span><span>'+esc(j.city||'Челябинск')+'</span><span>'+esc(j.schedule)+'</span></div><div class="salary">'+esc(j.salary||'Зарплата не указана')+'</div><div class="tags">'+tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</div>'+(j.description?'<p class="desc">'+esc(j.description.slice(0,420))+'</p>':'')+'<a href="'+esc(j.url)+'" target="_blank" rel="noopener">Открыть исходное объявление ↗</a>'+(j.phone?'<div class="meta">Телефон: '+esc(j.phone)+'</div>':'')+'</article>';
- }).join(''):'<div class="empty">По выбранным фильтрам заданий нет. Попробуй убрать часть фильтров. Измени условия или нажми «Обновить».</div>';
+  return '<article class="card"><h2>'+esc(j.title)+'</h2><div class="meta"><span>'+esc(j.employer)+'</span><span>'+esc(j.city||'Челябинск')+'</span><span>'+esc(j.schedule)+'</span></div><div class="salary">'+esc(j.salary||'Оплата не указана')+'</div><div class="tags">'+tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</div>'+(j.description?'<p class="desc">'+esc(j.description.slice(0,420))+'</p>':'')+'<a href="'+esc(j.url)+'" target="_blank" rel="noopener">Открыть исходное объявление ↗</a>'+(j.phone?'<div class="meta">Телефон: '+esc(j.phone)+'</div>':'')+'</article>';
+ }).join(''):'<div class="empty">По выбранным фильтрам заданий нет. Попробуй убрать часть фильтров или нажми «Обновить».</div>';
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать вакансии.</div>';}}
