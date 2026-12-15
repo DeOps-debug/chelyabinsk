@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import requests
 
 API = "https://api.hh.ru/vacancies"
-HEADERS = {"User-Agent": "ChelyabinskJobsBot/2.0 (vacancy alerts; contact: jobs@example.com)"}
+HEADERS = {"HH-User-Agent": "ChelyabinskJobsBot/2.0 (vacancy alerts; contact: jobs@example.com)", "User-Agent": "ChelyabinskJobsBot/2.0"}
 SEARCHES = [
     "подработка",
     "ежедневная оплата",
@@ -36,7 +36,7 @@ def main():
                 response.raise_for_status()
                 data = response.json()
             except Exception as exc:
-                print(f"HH API error for '{term}' page {page}: {exc}")
+                print(f"HH API error for '{term}' page {page}: {exc}; response={getattr(getattr(exc, 'response', None), 'text', '')[:500]}")
                 continue
             for v in data.get("items", []):
                 vid = str(v.get("id") or "")
