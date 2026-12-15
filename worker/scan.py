@@ -14,7 +14,7 @@ HEADERS = {
     "Accept": "application/json"
 }
 PAGE_SIZE = 100
-MAX_PAGES = 20
+MAX_PAGES = 1
 TELEGRAM_CHANNELS = [x.strip().lstrip("@") for x in (os.getenv("TELEGRAM_CHANNELS") or "shchelyabinsk").split(",") if x.strip()]  # публичные каналы
 VK_COMMUNITIES = [x.strip() for x in (os.getenv("VK_COMMUNITIES") or "podrabotka74rus").split(",") if x.strip()]
 
@@ -175,6 +175,14 @@ GIG_CUES = re.compile(
     r"оплат\w* за смену|после смены|в конце смены|ежедневн\w* оплат\w*|оплат\w* сразу|"
     r"временн\w* работ\w*|временн\w* подработк\w*|срочно на смену|на смену на один день)\b", re.I
 )
+
+GIG_POST_CUES = re.compile(
+    r"\\b(подработк\\w*|шабашк\\w*|халтур\\w*|разов\\w*|грузчик\\w*|разгрузк\\w*|погрузк\\w*|"
+    r"переезд\\w*|сборк\\w* мебел\\w*|уборк\\w*|промоутер\\w*|инвентаризац\\w*|выкладк\\w*|"
+    r"монтаж\\w*|демонтаж\\w*|сантехник\\w*|электрик\\w*|покос\\w*|убрать снег|"
+    r"помощник\\w* на мероприят\\w*|работа на мероприят\\w*|нужен человек на|ищу помощник\\w*)\\b", re.I
+)
+
 PERMANENT_CUES = re.compile(
     r"\b(постоянн\w* работ\w*|полный рабочий день|график 5\s*/\s*2|оформление в штат|"
     r"долгосрочн\w* трудоустройств\w*)\b", re.I
@@ -201,7 +209,7 @@ def parse_telegram_channel(session, username):
         if len(text_value) < 12:
             continue
         normalized = text_value.lower().replace("ё", "е")
-        if not GIG_CUES.search(normalized):
+        if not GIG_POST_CUES.search(normalized):
             continue
         if PERMANENT_CUES.search(normalized) and not re.search(r"разов\w*|на сегодня|на завтра|подработк\w*|шабашк\w*|халтур\w*", normalized):
             continue
