@@ -335,48 +335,9 @@ def main():
     session = requests.Session()
     session.headers.update(HEADERS)
     vacancies = {}
-    blocked_count = 0
-    successful_pages = 0
-    total = None
 
-    for page in range(MAX_PAGES):
-        offset = page * PAGE_SIZE
-        try:
-            payload = fetch_page(session, offset)
-        except RuntimeError as exc:
-            print(f"Остановка пагинации на offset={offset}: {exc}")
-            if successful_pages == 0:
-                raise
-            print("Продолжаю публикацию вакансий с успешно загруженных страниц.")
-            break
-        successful_pages += 1
-        results = payload.get("results") or {}
-        items = results.get("vacancies") or []
-        meta = payload.get("meta") or {}
-        if total is None:
-            total = meta.get("total")
-        print(f"Trudvsem page {page + 1}: получено {len(items)}; всего по API: {total}")
-        for item in items:
-            parsed = parse_vacancy(item)
-            if parsed and parsed["id"]:
-                parsed, blocked_reason = classify_and_filter(parsed)
-                if blocked_reason:
-                    blocked_count += 1
-                    continue
-                if parsed:
-                    vacancies[parsed["id"]] = parsed
-        if not items or len(items) < PAGE_SIZE:
-            break
-        if total is not None:
-            try:
-                if offset + len(items) >= int(total):
-                    break
-            except (ValueError, TypeError):
-                pass
-
-    if successful_pages == 0:
-        raise RuntimeError("Не удалось получить данные. Старую ленту не перезаписываю.")
-
+    # Лента приложения предназначена только для краткосрочных заданий.
+    # Официальный каталог вакансий отключён: он возвращает преимущественно штатные вакансии.
     telegram_gigs = scan_telegram_gigs(session)
     vk_gigs = scan_vk_gigs(session)
     for gig in telegram_gigs + vk_gigs:
@@ -398,9 +359,8 @@ def main():
     with open("previous_ids.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(x["id"] for x in found[:5000]))
 
-    print(f"Successful Trudvsem pages: {successful_pages}")
-    print(f"Blocked platform vacancies: {blocked_count}")
-    print(f"Found {len(found)} unique listings including Telegram gigs, {len(new)} new")
+    print(f"Telegram gigs: {len(telegram_gigs)}; VK gigs: {len(vk_gigs)}")
+    print(f"Published {len(found)} unique short-term tasks, {len(new)} new")
     print("Newest:", [(x["title"], x["employer"]) for x in found[:5]])
 
     if new and os.getenv("FCM_SERVICE_ACCOUNT"):
