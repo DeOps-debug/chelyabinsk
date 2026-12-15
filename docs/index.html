@@ -14,6 +14,7 @@ input,select,button{background:#0d1726;color:var(--text);border:1px solid var(--
 input:focus,select:focus{outline:2px solid var(--accent)}button{background:#1d6b55;border:0;font-weight:650;cursor:pointer}
 .search{flex:1;min-width:220px}.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:var(--panel);padding:14px;border:1px solid var(--line);border-radius:16px;margin-bottom:14px}
 .filters label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}.filters input,.filters select{width:100%}
+.external{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 14px;margin:-2px 0 14px;background:var(--panel);border:1px solid var(--line);border-radius:13px;color:var(--muted);font-size:13px}.external a{white-space:nowrap}
 .checks{display:flex;gap:14px;flex-wrap:wrap;grid-column:1/-1}.checks label{display:flex;align-items:center;gap:7px;color:var(--text)}.checks input{width:auto}
 .stats{color:var(--muted);margin:12px 2px}.list{display:grid;gap:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px}
@@ -28,11 +29,13 @@ footer{color:var(--muted);font-size:12px;padding:24px 0;text-align:center}
 <header><h1>Работа Челябинск</h1><p>Свежие вакансии • подработка • гибкий график • ежедневная оплата</p></header>
 <main>
 <div class="toolbar"><input id="q" class="search" placeholder="Поиск по должности, компании или тексту"><button id="refresh">Обновить</button></div>
+<nav class="external" aria-label="Поиск на других площадках"><span>Искать также:</span><a id="avitoSearch" href="https://www.avito.ru/chelyabinsk/vakansii" target="_blank" rel="noopener">Авито Работа ↗</a><a id="rabotaSearch" href="https://www.rabota.ru/" target="_blank" rel="noopener">Работа.ру ↗</a><a id="yandexSearch" href="https://yandex.ru/search/?text=работа%20Челябинск" target="_blank" rel="noopener">Яндекс Поиск вакансий ↗</a></nav>
 <section class="filters">
 <label>График<select id="schedule"><option value="">Любой</option><option>Гибкий график</option><option>Свободный график</option><option>Сменный график</option><option>Полный день</option><option>Удалённая работа</option></select></label>
 <label>Тип занятости<select id="employment"><option value="">Любая</option><option>Частичная занятость</option><option>Полная занятость</option><option>Проектная работа</option><option>Стажировка</option></select></label>
 <label>Опыт<select id="experience"><option value="">Любой</option><option>Нет опыта</option><option>От 1 года до 3 лет</option><option>От 3 до 6 лет</option></select></label>
 <label>Оплата от, ₽<input id="salary" type="number" min="0" step="1000" placeholder="Например, 30000"></label>
+<label>Категория<select id="category"><option value="">Все категории</option><option value="Обычная работа">Обычная работа</option><option value="Вахта">Вахта</option><option value="Доставка">Доставка</option><option value="Такси">Такси</option></select></label>
 <div class="checks">
 <label><input id="daily" type="checkbox"> Ежедневная оплата</label>
 <label><input id="flexible" type="checkbox"> Гибкий / свободный график</label>
@@ -50,13 +53,14 @@ const $=id=>document.getElementById(id);
 const norm=s=>(s||'').toString().toLowerCase().replace(/ё/g,'е');
 const num=s=>{const m=(s||'').toString().replace(/\s/g,'').match(/\d+/);return m?Number(m[0]):0};
 function render(){
- const q=norm($('q').value),schedule=$('schedule').value,employment=$('employment').value,experience=$('experience').value,min=Number($('salary').value||0);
+ const q=norm($('q').value),schedule=$('schedule').value,employment=$('employment').value,experience=$('experience').value,min=Number($('salary').value||0),category=$('category').value;
  let arr=jobs.filter(j=>{
   const all=norm([j.title,j.employer,j.description,j.schedule,j.employment,j.experience,j.salary].join(' '));
   if(q&&!all.includes(q))return false;
   if(schedule&&!norm(j.schedule).includes(norm(schedule)))return false;
   if(employment&&!norm(j.employment).includes(norm(employment)))return false;
   if(experience&&!norm(j.experience).includes(norm(experience)))return false;
+  if(category&&(j.job_category||'Обычная работа')!==category)return false;
   if($('daily').checked&&!j.daily_payment)return false;
   if($('flexible').checked&&!j.flexible)return false;
   if($('noexp').checked&&!norm(j.experience).includes('нет опыта'))return false;
@@ -68,12 +72,14 @@ function render(){
  else arr.sort((a,b)=>(b.published||'').localeCompare(a.published||''));
  $('stats').textContent='Показано '+arr.length+' из '+jobs.length+' вакансий';
  $('list').innerHTML=arr.length?arr.map(j=>{
-  const tags=[j.daily_payment?'Ежедневная оплата':'',j.flexible?'Гибкий график':'',j.employment,j.experience].filter(Boolean);
+  const tags=[j.job_category||'Обычная работа',j.daily_payment?'Ежедневная оплата':'',j.flexible?'Гибкий график':'',j.employment,j.experience].filter(Boolean);
   return '<article class="card"><h2>'+esc(j.title)+'</h2><div class="meta"><span>'+esc(j.employer)+'</span><span>'+esc(j.city||'Челябинск')+'</span><span>'+esc(j.schedule)+'</span></div><div class="salary">'+esc(j.salary||'Зарплата не указана')+'</div><div class="tags">'+tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</div>'+(j.description?'<p class="desc">'+esc(j.description.slice(0,420))+'</p>':'')+'<a href="'+esc(j.url)+'" target="_blank" rel="noopener">Открыть вакансию на HH.ru ↗</a>'+(j.phone?'<div class="meta">Телефон: '+esc(j.phone)+'</div>':'')+'</article>';
  }).join(''):'<div class="empty">По выбранным фильтрам вакансий нет. Измени условия или нажми «Обновить».</div>';
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function load(){ $('status').textContent='Обновляю список…';try{const r=await fetch('./jobs.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);jobs=await r.json();$('status').textContent='Обновлено: '+new Date().toLocaleTimeString('ru-RU');render();}catch(e){$('status').textContent='Не удалось загрузить данные';$('list').innerHTML='<div class="empty">Лента пока пуста или недоступна. Сканер должен сначала собрать вакансии.</div>';}}
-['q','schedule','employment','experience','salary','daily','flexible','noexp','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
+['q','schedule','employment','experience','salary','category','daily','flexible','noexp','salaryOnly','sort'].forEach(id=>$(id).addEventListener('input',render));
+function updateExternalSearch(){const q=$('q').value.trim()||'работа';$('avitoSearch').href='https://www.avito.ru/chelyabinsk/vakansii?q='+encodeURIComponent(q);$('rabotaSearch').href='https://www.rabota.ru/vacancy/?query='+encodeURIComponent(q);$('yandexSearch').href='https://yandex.ru/search/?text='+encodeURIComponent(q+' работа Челябинск');}
+$('q').addEventListener('input',updateExternalSearch);updateExternalSearch();
 $('refresh').addEventListener('click',load);load();setInterval(load,5*60*1000);
 </script></body></html>
