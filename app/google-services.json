@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "950201061610",
+    "project_id": "chelyabinsk-jobs",
+    "storage_bucket": "chelyabinsk-jobs.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:950201061610:android:3b7fa519f360f37ffa4793",
+        "android_client_info": {
+          "package_name": "ru.chelyabinsk.jobs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-gPSCsC7EQvrCVBVHJdSAJdJrHU_YCDg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
