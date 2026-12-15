@@ -32,9 +32,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        FirebaseApp.initializeApp(this)?.let { app ->
-            FirebaseMessaging.getInstance(app).subscribeToTopic("chelyabinsk-jobs")
-        }
+        FirebaseApp.initializeApp(this)
+        FirebaseMessaging.getInstance().subscribeToTopic("chelyabinsk-jobs")
         setContent { JobsScreen() }
     }
 }
