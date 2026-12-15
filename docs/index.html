@@ -57,7 +57,8 @@ function render(){
   if(q&&!all.includes(q))return false;
   if(category&&(j.job_category||j.kind||'Подработка')!==category)return false;
   if(when&&(j.date_hint||'')!==when)return false;
-  if(j.is_gig!==true)return false;\n  if(city&&norm(j.city||'Челябинск')!==norm(city))return false;
+  if(j.is_gig!==true)return false;
+  if(city&&norm(j.city||'Челябинск')!==norm(city))return false;
   if(source&&!norm(j.source).includes(norm(source)))return false;
   if($('daily').checked&&!j.daily_payment)return false;
   if($('salaryOnly').checked&&!j.salary_from&&!j.salary_to)return false;
