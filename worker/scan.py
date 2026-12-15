@@ -189,7 +189,20 @@ PERMANENT_CUES = re.compile(
     r"\b(постоянн\w*|на месяц|месяц работ\w*|полная занятость|полный рабочий день|график 5\s*/\s*2|оформление в штат|в штат на постоянной основе|"
     r"долгосрочн\w* трудоустройств\w*)\b", re.I
 )
-MONEY_RE = re.compile(r"(?<!\w)(\d[\d\s]{2,})(?:\s*(₽|руб(?:\.|лей)?))?", re.I)
+MONEY_RE = re.compile(r"(?<!\w)(\d[\d\s]{2,})\s*(?:₽|руб(?:\.|лей|ля)?|р\.?|за\s*(?:смену|день|час))", re.I)
+MONEY_CONTEXT_RE = re.compile(r"(?:оплат\w*|заплачу|плачу|ставка|бюджет|цена)\D{0,12}(\d[\d\s]{2,})", re.I)
+
+def extract_money(text_value):
+    raw = MONEY_RE.findall(text_value) + MONEY_CONTEXT_RE.findall(text_value)
+    values = []
+    for value in raw:
+        try:
+            amount = int(value.replace(" ", ""))
+            if 100 <= amount <= 1000000:
+                values.append(amount)
+        except ValueError:
+            pass
+    return values
 
 
 def parse_telegram_channel(session, username):
@@ -309,7 +322,7 @@ def scan_vk_gigs(session):
                     continue
                 owner_id = post.get("owner_id", "")
                 post_id = post.get("id", "")
-                money = [int(x[0].replace(" ", "")) for x in MONEY_RE.findall(text_value) if len(x[0].replace(" ", "")) >= 3]
+                money = extract_money(text_value)
                 kind = "Разовое задание" if re.search(r"разов\w*|на сегодня|на завтра|шабашк\w*|халтур\w*|грузчик\w*|разгруз\w*|погруз\w*", normalized) else ("Смена" if re.search(r"смен\w*|выход на", normalized) else "Подработка")
                 found.append({
                     "id": f"vk-{owner_id}-{post_id}", "title": text_value[:100],
