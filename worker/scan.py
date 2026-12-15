@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import requests
 
 API = "https://api.hh.ru/vacancies"
-HEADERS = {"HH-User-Agent": "ChelyabinskJobsBot/2.0 (vacancy alerts; contact: jobs@example.com)", "User-Agent": "ChelyabinskJobsBot/2.0"}
+HEADERS = {"HH-User-Agent": "ChelyabinskJobsBot/2.0 (vacancy alerts; contact: jobs-bot@users.noreply.github.com)", "User-Agent": "ChelyabinskJobsBot/2.0"}
 SEARCHES = [
     "подработка",
     "ежедневная оплата",
