@@ -340,7 +340,13 @@ def main():
     # Официальный каталог вакансий отключён: он возвращает преимущественно штатные вакансии.
     telegram_gigs = scan_telegram_gigs(session)
     vk_gigs = scan_vk_gigs(session)
+    seen_tasks = set()
     for gig in telegram_gigs + vk_gigs:
+        task_text = clean(gig.get("description") or gig.get("title")).lower().replace("ё", "е")
+        task_key = re.sub(r"\\W+", " ", task_text).strip()
+        if not task_key or task_key in seen_tasks:
+            continue
+        seen_tasks.add(task_key)
         vacancies[gig["id"]] = gig
 
     found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:3000]
