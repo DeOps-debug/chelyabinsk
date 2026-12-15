@@ -126,10 +126,38 @@ def fetch_page(session, offset):
     raise RuntimeError(f"Trudvsem API недоступен: {last_error}")
 
 
+
+BLOCKED_TOKENS = [
+    "яндекс доставка", "яндекс. доставка", "яндекс такси", "яндекс.такси",
+    "деливери клаб", "delivery club", "сбер доставка", "сбермаркет доставка",
+    "озон фреш", "ozon fresh"
+]
+
+def classify_and_filter(vacancy):
+    title = clean(vacancy.get("title", "")).lower().replace("ё", "е")
+    employer = clean(vacancy.get("employer", "")).lower().replace("ё", "е")
+    description = clean(vacancy.get("description", "")).lower().replace("ё", "е")
+    schedule = clean(vacancy.get("schedule", "")).lower().replace("ё", "е")
+    combined = " ".join([title, employer, description, schedule])
+    blocked_match = next((name for name in BLOCKED_TOKENS if name in combined), None)
+    if blocked_match:
+        return None, blocked_match
+    is_shift = bool(re.search(r"вахт\\w*", combined))
+    is_delivery = any(word in combined for word in ["курьер", "доставщик", "доставка", "доставлять", "экспедитор"])
+    is_taxi = any(word in combined for word in ["такси", "водитель такси", "перевозка пассажиров"])
+    vacancy["work_format"] = "Вахта" if is_shift else ""
+    vacancy["is_shift"] = is_shift
+    vacancy["is_delivery"] = is_delivery
+    vacancy["is_taxi"] = is_taxi
+    vacancy["job_category"] = "Такси" if is_taxi else ("Доставка" if is_delivery else ("Вахта" if is_shift else "Обычная работа"))
+    return vacancy, None
+
+
 def main():
     session = requests.Session()
     session.headers.update(HEADERS)
     vacancies = {}
+    blocked_count = 0
     successful_pages = 0
     total = None
 
@@ -146,7 +174,12 @@ def main():
         for item in items:
             parsed = parse_vacancy(item)
             if parsed and parsed["id"]:
-                vacancies[parsed["id"]] = parsed
+                parsed, blocked_reason = classify_and_filter(parsed)
+                if blocked_reason:
+                    blocked_count += 1
+                    continue
+                if parsed:
+                    vacancies[parsed["id"]] = parsed
         if not items or len(items) < PAGE_SIZE:
             break
         if total is not None:
@@ -176,6 +209,7 @@ def main():
         f.write("\n".join(x["id"] for x in found[:5000]))
 
     print(f"Successful Trudvsem pages: {successful_pages}")
+    print(f"Blocked platform vacancies: {blocked_count}")
     print(f"Found {len(found)} unique vacancies, {len(new)} new")
     print("Newest:", [(x["title"], x["employer"]) for x in found[:5]])
 
