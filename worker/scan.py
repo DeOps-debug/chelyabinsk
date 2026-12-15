@@ -229,7 +229,7 @@ def parse_telegram_channel(session, username):
         if not post_url and post_id:
             post_url = "https://t.me/" + post_id.replace("/", "/")
 
-        money = [int(x[0].replace(" ", "")) for x in MONEY_RE.findall(text_value) if len(x[0].replace(" ", "")) >= 3]
+        money = extract_money(text_value)
         salary = f"{max(money):,} ₽".replace(",", " ") if money else "Оплата не указана"
         today_terms = ("сегодня", "срочно", "сейчас")
         tomorrow_terms = ("завтра", "на следующий день")
