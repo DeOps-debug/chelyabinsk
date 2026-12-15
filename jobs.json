@@ -98,5 +98,30 @@
     "kind": "Подработка",
     "date_hint": "Дата уточняется",
     "is_gig": true
+  },
+  {
+    "id": "tg-shchelyabinsk-20633",
+    "title": "Нужен плотник на авто месяц работы может постоянно или разнорабочий с опытом каркасное строительство…",
+    "employer": "Telegram · @shchelyabinsk",
+    "salary": "Оплата не указана",
+    "salary_from": 0,
+    "salary_to": 0,
+    "currency": "RUB",
+    "schedule": "Подработка",
+    "employment": "Разовая / временная",
+    "experience": "Не указано",
+    "description": "Нужен плотник на авто месяц работы может постоянно или разнорабочий с опытом каркасное строительство на авто",
+    "url": "https://t.me/shchelyabinsk/20633",
+    "phone": "",
+    "published": "2026-10-24T16:33:45+00:00",
+    "city": "Челябинск",
+    "daily_payment": false,
+    "flexible": true,
+    "search_query": "публичный Telegram-канал",
+    "source": "Telegram @shchelyabinsk",
+    "job_category": "Подработка",
+    "kind": "Подработка",
+    "date_hint": "Дата уточняется",
+    "is_gig": true
   }
 ]
