@@ -128,9 +128,9 @@ def fetch_page(session, offset):
 
 
 BLOCKED_TOKENS = [
-    "яндекс доставка", "яндекс. доставка", "яндекс такси", "яндекс.такси",
-    "деливери клаб", "delivery club", "сбер доставка", "сбермаркет доставка",
-    "озон фреш", "ozon fresh"
+    "яндекс доставка", "яндекс такси",
+    "деливери клаб", "деливериклаб", "delivery club", "сбер доставка", "сбердоставка", "сбермаркет доставка",
+    "озон фреш", "озонфреш", "ozon fresh"
 ]
 
 def classify_and_filter(vacancy):
@@ -138,7 +138,7 @@ def classify_and_filter(vacancy):
     employer = clean(vacancy.get("employer", "")).lower().replace("ё", "е")
     description = clean(vacancy.get("description", "")).lower().replace("ё", "е")
     schedule = clean(vacancy.get("schedule", "")).lower().replace("ё", "е")
-    combined = " ".join([title, employer, description, schedule])
+    combined = " ".join([title, employer, description, schedule]).replace(".", " ").replace("-", " ")
     blocked_match = next((name for name in BLOCKED_TOKENS if name in combined), None)
     if blocked_match:
         return None, blocked_match
