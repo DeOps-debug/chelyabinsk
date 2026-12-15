@@ -4,6 +4,7 @@ import re
 import html
 import time
 import requests
+from bs4 import BeautifulSoup
 from datetime import datetime, timezone
 
 BASE_URL = "http://opendata.trudvsem.ru/api/v1/vacancies"
@@ -14,6 +15,7 @@ HEADERS = {
 }
 PAGE_SIZE = 100
 MAX_PAGES = 20
+TELEGRAM_CHANNELS = ["shchelyabinsk", "job_chel"]  # публичные источники подработки в Челябинске
 
 
 def clean(value):
@@ -153,6 +155,106 @@ def classify_and_filter(vacancy):
     return vacancy, None
 
 
+
+GIG_CUES = re.compile(
+    r"\b(подработк\w*|шабашк\w*|халтур\w*|разов\w*|на сегодня|на завтра|на день|на пару часов|"
+    r"на несколько часов|ежедневн\w* оплат|оплат\w* сразу|после смены|грузчик\w*|разгруз\w*|погруз\w*|"
+    r"переезд\w*|сборк\w*|уборк\w*|промоутер\w*|инвентаризац\w*|выкладк\w*|комплектовщик\w*|"
+    r"помощник\w* на|нужен мастер|ищу мастера|требуется мастер|сделать ремонт|покос\w*|убрать снег|"
+    r"курьер\w*|достав\w*|смен\w* на|временн\w* работ\w*)\b", re.I
+)
+PERMANENT_CUES = re.compile(
+    r"\b(постоянн\w* работ\w*|полный рабочий день|график 5\s*/\s*2|оформление в штат|"
+    r"долгосрочн\w* трудоустройств\w*)\b", re.I
+)
+MONEY_RE = re.compile(r"(?<!\w)(\d[\d\s]{2,})(?:\s*(₽|руб(?:\.|лей)?))?", re.I)
+
+
+def parse_telegram_channel(session, username):
+    url = f"https://t.me/s/{username}"
+    try:
+        response = session.get(url, timeout=35)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+    except Exception as exc:
+        print(f"Telegram @{username}: источник недоступен: {exc}")
+        return []
+
+    parsed = []
+    for node in soup.select(".tgme_widget_message_wrap"):
+        text_node = node.select_one(".tgme_widget_message_text")
+        if not text_node:
+            continue
+        text_value = clean(text_node.get_text(" ", strip=True))
+        if len(text_value) < 12:
+            continue
+        normalized = text_value.lower().replace("ё", "е")
+        if not GIG_CUES.search(normalized):
+            continue
+        if PERMANENT_CUES.search(normalized) and not re.search(r"разов\w*|на сегодня|на завтра|подработк\w*|шабашк\w*|халтур\w*", normalized):
+            continue
+        blocked = next((token for token in BLOCKED_TOKENS if token in normalized), None)
+        if blocked:
+            continue
+
+        date_node = node.select_one("time[datetime]")
+        published = date_node.get("datetime", "") if date_node else ""
+        link_node = node.select_one("a.tgme_widget_message_date")
+        post_url = link_node.get("href", "") if link_node else ""
+        post_id = node.get("data-post", "") or post_url.rsplit("/", 1)[-1]
+        if post_url.startswith("/"):
+            post_url = "https://t.me" + post_url
+        if not post_url and post_id:
+            post_url = "https://t.me/" + post_id.replace("/", "/")
+
+        money = [int(x[0].replace(" ", "")) for x in MONEY_RE.findall(text_value) if len(x[0].replace(" ", "")) >= 3]
+        salary = f"{max(money):,} ₽".replace(",", " ") if money else "Оплата не указана"
+        today_terms = ("сегодня", "срочно", "сейчас")
+        tomorrow_terms = ("завтра", "на следующий день")
+        date_hint = "Сегодня" if any(x in normalized for x in today_terms) else ("Завтра" if any(x in normalized for x in tomorrow_terms) else "Дата уточняется")
+        if re.search(r"на один день|разов\w*|на сегодня|на завтра|шабашк\w*|халтур\w*", normalized):
+            kind = "Разовое задание"
+        elif re.search(r"смен\w*|выход на|выходить на", normalized):
+            kind = "Смена"
+        else:
+            kind = "Подработка"
+
+        parsed.append({
+            "id": f"tg-{username}-{post_id}",
+            "title": (text_value[:100] + ("…" if len(text_value) > 100 else "")),
+            "employer": f"Telegram · @{username}",
+            "salary": salary,
+            "salary_from": min(money) if money else 0,
+            "salary_to": max(money) if money else 0,
+            "currency": "RUB",
+            "schedule": kind,
+            "employment": "Разовая / временная",
+            "experience": "Не указано",
+            "description": text_value[:3000],
+            "url": post_url or f"https://t.me/{username}",
+            "phone": "",
+            "published": published,
+            "city": "Челябинск",
+            "daily_payment": bool(re.search(r"ежедневн\w*|сразу после|после смены|в конце смены|оплат\w* в день", normalized)),
+            "flexible": True,
+            "search_query": "публичный Telegram-канал",
+            "source": f"Telegram @{username}",
+            "job_category": kind,
+            "kind": kind,
+            "date_hint": date_hint,
+            "is_gig": True
+        })
+    print(f"Telegram @{username}: найдено заданий {len(parsed)}")
+    return parsed
+
+
+def scan_telegram_gigs(session):
+    all_posts = []
+    for username in TELEGRAM_CHANNELS:
+        all_posts.extend(parse_telegram_channel(session, username))
+        time.sleep(1)
+    return all_posts
+
 def main():
     session = requests.Session()
     session.headers.update(HEADERS)
@@ -199,7 +301,11 @@ def main():
     if successful_pages == 0:
         raise RuntimeError("Не удалось получить данные. Старую ленту не перезаписываю.")
 
-    found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:2000]
+    telegram_gigs = scan_telegram_gigs(session)
+    for gig in telegram_gigs:
+        vacancies[gig["id"]] = gig
+
+    found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:3000]
     if not found:
         raise RuntimeError("API ответил, но вакансий не вернул. Старую ленту сохраняю.")
 
@@ -217,7 +323,7 @@ def main():
 
     print(f"Successful Trudvsem pages: {successful_pages}")
     print(f"Blocked platform vacancies: {blocked_count}")
-    print(f"Found {len(found)} unique vacancies, {len(new)} new")
+    print(f"Found {len(found)} unique listings including Telegram gigs, {len(new)} new")
     print("Newest:", [(x["title"], x["employer"]) for x in found[:5]])
 
     if new and os.getenv("FCM_SERVICE_ACCOUNT"):
