@@ -16,6 +16,7 @@ HEADERS = {
 PAGE_SIZE = 100
 MAX_PAGES = 20
 TELEGRAM_CHANNELS = ["shchelyabinsk", "job_chel"]  # публичные источники подработки в Челябинске
+VK_COMMUNITIES = [x.strip() for x in os.getenv("VK_COMMUNITIES", "podrabotka74rus").split(",") if x.strip()]
 
 
 def clean(value):
@@ -262,6 +263,60 @@ def scan_telegram_gigs(session):
         time.sleep(1)
     return all_posts
 
+
+def scan_vk_gigs(session):
+    token = os.getenv("VK_ACCESS_TOKEN", "").strip()
+    if not token:
+        print("VK: пропуск — не задан секрет VK_ACCESS_TOKEN")
+        return []
+    found = []
+    for domain in VK_COMMUNITIES:
+        try:
+            response = session.get(
+                "https://api.vk.ru/method/wall.get",
+                params={"domain": domain, "count": 100, "filter": "owner",
+                        "access_token": token, "v": "5.199"},
+                timeout=35
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if payload.get("error"):
+                print(f"VK {domain}: API error {payload['error']}")
+                continue
+            data = payload.get("response") or {}
+            for post in data.get("items", []):
+                text_value = clean(post.get("text", ""))
+                normalized = text_value.lower().replace("ё", "е")
+                if len(text_value) < 12 or not GIG_CUES.search(normalized):
+                    continue
+                if PERMANENT_CUES.search(normalized) and not re.search(r"разов\w*|на сегодня|на завтра|подработк\w*|шабашк\w*|халтур\w*", normalized):
+                    continue
+                if any(token in normalized for token in BLOCKED_TOKENS):
+                    continue
+                owner_id = post.get("owner_id", "")
+                post_id = post.get("id", "")
+                money = [int(x[0].replace(" ", "")) for x in MONEY_RE.findall(text_value) if len(x[0].replace(" ", "")) >= 3]
+                kind = "Разовое задание" if re.search(r"разов\w*|на сегодня|на завтра|шабашк\w*|халтур\w*|грузчик\w*|разгруз\w*|погруз\w*", normalized) else ("Смена" if re.search(r"смен\w*|выход на", normalized) else "Подработка")
+                found.append({
+                    "id": f"vk-{owner_id}-{post_id}", "title": text_value[:100],
+                    "employer": f"ВКонтакте · {domain}",
+                    "salary": f"{max(money):,} ₽".replace(",", " ") if money else "Оплата не указана",
+                    "salary_from": min(money) if money else 0, "salary_to": max(money) if money else 0,
+                    "currency": "RUB", "schedule": kind, "employment": "Разовая / временная",
+                    "experience": "Не указано", "description": text_value[:3000],
+                    "url": f"https://vk.com/wall{owner_id}_{post_id}", "phone": "",
+                    "published": datetime.fromtimestamp(post.get("date", 0), timezone.utc).isoformat() if post.get("date") else "",
+                    "city": "Челябинск", "daily_payment": bool(re.search(r"ежедневн\w*|сразу после|после смены|в конце смены|оплат\w* в день", normalized)),
+                    "flexible": True, "search_query": "VK wall.get", "source": f"ВКонтакте · {domain}",
+                    "job_category": kind, "kind": kind, "date_hint": "Сегодня" if "сегодня" in normalized else ("Завтра" if "завтра" in normalized else "Дата уточняется"),
+                    "is_gig": True
+                })
+            print(f"VK {domain}: найдено заданий {len(found)}")
+        except Exception as exc:
+            print(f"VK {domain}: ошибка источника: {exc}")
+        time.sleep(0.5)
+    return found
+
 def main():
     session = requests.Session()
     session.headers.update(HEADERS)
@@ -309,7 +364,8 @@ def main():
         raise RuntimeError("Не удалось получить данные. Старую ленту не перезаписываю.")
 
     telegram_gigs = scan_telegram_gigs(session)
-    for gig in telegram_gigs:
+    vk_gigs = scan_vk_gigs(session)
+    for gig in telegram_gigs + vk_gigs:
         vacancies[gig["id"]] = gig
 
     found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:3000]
