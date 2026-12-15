@@ -60,7 +60,9 @@ function render(){
   if(schedule&&!norm(j.schedule).includes(norm(schedule)))return false;
   if(employment&&!norm(j.employment).includes(norm(employment)))return false;
   if(experience&&!norm(j.experience).includes(norm(experience)))return false;
-  if(category&&(j.job_category||j.kind||'Подработка')!==category)return false;\n  if(when&&(j.date_hint||'')!==when)return false;\n  if(j.is_gig===false)return false;
+  if(category&&(j.job_category||j.kind||'Подработка')!==category)return false;
+  if(when&&(j.date_hint||'')!==when)return false;
+  if(j.is_gig===false)return false;
   if($('daily').checked&&!j.daily_payment)return false;
   if($('flexible').checked&&!j.flexible)return false;
   if($('noexp').checked&&!norm(j.experience).includes('нет опыта'))return false;
