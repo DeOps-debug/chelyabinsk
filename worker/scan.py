@@ -3,11 +3,7 @@ import requests
 
 API = "https://opendata.trudvsem.ru/api/v1/vacancies/region/74"
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; ChelyabinskJobsBot/2.1; +https://github.com/DeOps-debug/chelyabinsk)"}
-SEARCHES = [
-    "подработка", "ежедневная оплата", "ежедневные выплаты",
-    "оплата после смены", "свободный график", "гибкий график",
-    "сменная оплата", "работа без опыта"
-]
+PAGE_OFFSETS = (0, 100, 200)
 
 def clean(value):
     value = html.unescape(re.sub(r"<[^>]+>", " ", str(value or "")))
@@ -23,17 +19,16 @@ def main():
     session = requests.Session()
     session.headers.update(HEADERS)
     vacancies = {}
-    for term in SEARCHES:
-        for offset in (0, 100):
+    for offset in PAGE_OFFSETS:
             try:
-                response = session.get(API, params={"text": term, "limit": 100, "offset": offset}, timeout=35)
+                response = session.get(API, params={"limit": 100, "offset": offset}, timeout=15)
                 response.raise_for_status()
                 data = response.json()
                 if str(data.get("status", "200")) != "200":
                     print(f"Trudvsem API status for '{term}': {data.get('status')} {data.get('meta')}")
                     continue
             except Exception as exc:
-                print(f"Trudvsem API error for '{term}' offset {offset}: {exc}; response={getattr(getattr(exc, 'response', None), 'text', '')[:300]}")
+                print(f"Trudvsem API error offset {offset}: {exc}; response={getattr(getattr(exc, 'response', None), 'text', '')[:300]}")
                 continue
             rows = ((data.get("results") or {}).get("vacancies") or [])
             for row in rows:
@@ -64,7 +59,7 @@ def main():
                 url = v.get("vac_url") or v.get("url") or ""
                 if url and url.startswith("/"):
                     url = "https://trudvsem.ru" + url
-                searchable = (title + " " + duty + " " + schedule + " " + term).lower().replace("ё", "е")
+                searchable = (title + " " + duty + " " + schedule).lower().replace("ё", "е")
                 vacancies[vid] = {
                     "id": vid, "title": title or "Вакансия без названия",
                     "employer": employer or "Работодатель не указан",
@@ -74,7 +69,7 @@ def main():
                     "phone": "", "published": published, "city": city,
                     "daily_payment": any(x in searchable for x in ["ежедневн", "каждый день", "после смены", "в конце смены", "сразу после смены"]),
                     "flexible": any(x in searchable for x in ["гибкий график", "свободный график", "по желанию", "самостоятельно выбира"]),
-                    "search_query": term, "source": "Работа России"
+                    "search_query": "Все вакансии региона", "source": "Работа России"
                 }
     found = sorted(vacancies.values(), key=lambda x: x["published"], reverse=True)[:500]
     for path in ("jobs.json", "docs/jobs.json"):
@@ -87,7 +82,7 @@ def main():
     new = [x for x in found if x["id"] not in old]
     with open("previous_ids.txt", "w", encoding="utf-8") as f:
         f.write("\\n".join(x["id"] for x in found[:2000]))
-    print(f"Source: trudvsem.ru; search queries: {len(SEARCHES)}")
+    print("Source: trudvsem.ru; region: Chelyabinsk (74)")
     print(f"Found {len(found)} unique vacancies, {len(new)} new")
     if new:
         print("Newest:", [(x["title"], x["employer"]) for x in new[:5]])
