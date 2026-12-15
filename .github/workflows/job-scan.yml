@@ -28,6 +28,8 @@ jobs:
       - name: Scan vacancies and send notifications
         env:
           FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          VK_ACCESS_TOKEN: ${{ secrets.VK_ACCESS_TOKEN }}
+          VK_COMMUNITIES: ${{ vars.VK_COMMUNITIES }}
         run: python worker/scan.py
       - name: Publish latest vacancies
         run: |
