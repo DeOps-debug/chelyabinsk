@@ -343,7 +343,7 @@ def main():
     seen_tasks = set()
     for gig in telegram_gigs + vk_gigs:
         task_text = clean(gig.get("description") or gig.get("title")).lower().replace("ё", "е")
-        task_key = re.sub(r"\\W+", " ", task_text).strip()
+        task_key = re.sub(r"\W+", " ", task_text).strip()
         if not task_key or task_key in seen_tasks:
             continue
         seen_tasks.add(task_key)
