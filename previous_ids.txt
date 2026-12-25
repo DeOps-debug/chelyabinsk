@@ -2,7 +2,6 @@ tg-ShabashkaChelyabinska-2013
 tg-ShabashkaChelyabinska-1998
 tg-ShabashkaChelyabinska-1996
 tg-ShabashkaChelyabinska-1988
-tg-ShabashkaChelyabinska-1987
 tg-shchelyabinsk-20647
 tg-shchelyabinsk-20646
 tg-shchelyabinsk-20639
